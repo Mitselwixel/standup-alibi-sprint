@@ -24,6 +24,16 @@ OUTPUT_PATH = os.path.join(OUTPUT_DIR, "entry.txt")
 
 
 def main() -> None:
+    # Validate the line against the scorer's gate BEFORE writing
+    # anything: a bad line must fail fast and never reach disk as
+    # /output/entry.txt. The gate is UTF-8 text of 1 to 200
+    # characters, not only whitespace, a single line, no trailing
+    # newline.
+    body = LINE.strip()
+    if not body or "\n" in body or not 1 <= len(body) <= 200:
+        raise SystemExit("line failed the 1-line, 1-200 char gate")
+    if LINE != LINE.rstrip("\n") or LINE.endswith("\n"):
+        raise SystemExit("line must not end with a trailing newline")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     with open(OUTPUT_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write(LINE)
@@ -32,21 +42,13 @@ def main() -> None:
     # file the grader cannot collect, so fail loudly instead of
     # swallowing the error.
     os.chmod(OUTPUT_PATH, 0o644)
-    # Self-check against the scorer's gate: UTF-8 text, 1 to 200
-    # characters, not only whitespace, a single line, no trailing
-    # newline. Fail loudly instead of shipping a bad entry. Also
-    # verify the round-trip: the bytes on disk must be exactly the
+    # Round-trip verification: the bytes on disk must be exactly the
     # line we meant to ship.
     with open(OUTPUT_PATH, encoding="utf-8") as f:
         text = f.read()
     if text != LINE:
         raise SystemExit("entry.txt round-trip mismatch: disk content "
                          "differs from the entry line")
-    body = text.strip()
-    if not body or "\n" in body or not 1 <= len(body) <= 200:
-        raise SystemExit("entry.txt failed the 1-line, 1-200 char gate")
-    if text != text.rstrip("\n") or text.endswith("\n"):
-        raise SystemExit("entry.txt must not end with a trailing newline")
     print(f"wrote {OUTPUT_PATH} ({len(body)} chars)")
 
 
